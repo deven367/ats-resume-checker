@@ -23,12 +23,18 @@ _RAW_SECTION_HEADINGS: dict[str, tuple[str, ...]] = {
         "work history",
         "employment",
         "professional experience",
+        "work experience",
+        "employment history",
+        "relevant experience",
+        "work and leadership experience",
     ),
     "Education": (
         "education",
         "academic",
         "qualifications",
         "degree",
+        "education and training",
+        "academic background",
     ),
     "Skills": (
         "skills",
@@ -36,6 +42,10 @@ _RAW_SECTION_HEADINGS: dict[str, tuple[str, ...]] = {
         "core competencies",
         "proficiencies",
         "skills and tools",
+        "skills and interests",
+        "technical skills and tools",
+        "skills and competencies",
+        "technical proficiencies",
     ),
     "Projects": (
         "projects",
@@ -49,6 +59,7 @@ _RAW_SECTION_HEADINGS: dict[str, tuple[str, ...]] = {
     ),
 }
 _SECTION_NORMALIZER_RE = re.compile(r"[^a-z0-9 ]+")
+LEGACY_DOC_ERROR = "Legacy .doc files are unsupported. Please convert to .docx or PDF."
 
 
 def _normalize_heading(line: str) -> str:
@@ -67,8 +78,10 @@ def extract_text(filepath: Path) -> str:
     suffix = filepath.suffix.lower()
     if suffix == ".pdf":
         return _extract_pdf(filepath)
-    if suffix in (".docx", ".doc"):
+    if suffix == ".docx":
         return _extract_docx(filepath)
+    if suffix == ".doc":
+        raise ValueError(LEGACY_DOC_ERROR)
     raise ValueError(f"Unsupported file type: {suffix}. Use PDF or DOCX.")
 
 

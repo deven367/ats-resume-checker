@@ -25,6 +25,20 @@ def test_invalid_upload_extension_raises():
         analyse_resume_upload(b"hello", "resume.txt")
 
 
+def test_legacy_doc_upload_has_conversion_guidance():
+    with pytest.raises(ValueError, match=r"Legacy \.doc.*convert to \.docx or PDF"):
+        analyse_resume_upload(b"legacy Word document", "resume.DOC")
+
+
+@pytest.mark.parametrize("filename", ["resume.docx", "resume.pdf"])
+def test_corrupt_uploads_fail_without_exposing_or_retaining_temp_file(filename, tmp_path, monkeypatch):
+    monkeypatch.setattr("tempfile.tempdir", str(tmp_path))
+    with pytest.raises(ValueError, match="Could not read the uploaded file") as error:
+        analyse_resume_upload(b"invalid document", filename)
+    assert str(tmp_path) not in str(error.value)
+    assert not list(tmp_path.iterdir())
+
+
 @pytest.mark.parametrize("provider", ["openai", "anthropic"])
 @pytest.mark.parametrize("fail", [False, True])
 def test_upload_credentials_stay_isolated_under_overlap(monkeypatch, provider, fail):

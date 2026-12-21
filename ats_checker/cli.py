@@ -8,12 +8,13 @@ from typing import Optional
 import typer
 from rich.console import Console
 from rich.markdown import Markdown
+from rich.markup import escape
 from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
 from .checker import ATSReport, CheckResult, analyse_resume
-from .parser import extract_text
+from .parser import LEGACY_DOC_ERROR, extract_text
 
 app = typer.Typer(help="ATS Resume Checker — score and improve your resume.")
 console = Console()
@@ -52,7 +53,7 @@ def _render_report(report: ATSReport, filepath: Path) -> None:
     console.print(
         Panel(
             f"[bold {color}]{report.overall_score} / 100[/bold {color}]",
-            title=f"ATS Score — {filepath.name}",
+            title=f"ATS Score — {escape(filepath.name)}",
             border_style=color,
             expand=False,
         )
@@ -89,11 +90,16 @@ def check(
     ),
 ) -> None:
     """Analyse a resume for ATS compatibility and suggest improvements."""
-    if not resume.exists():
-        console.print(f"[red]Error:[/red] File not found: {resume}")
+    suffix = resume.suffix.lower()
+    if suffix == ".doc":
+        console.print(f"[red]Error:[/red] {LEGACY_DOC_ERROR}")
         raise typer.Exit(code=1)
 
-    if resume.suffix.lower() not in (".pdf", ".docx", ".doc"):
+    if not resume.exists():
+        console.print(f"[red]Error:[/red] File not found: {escape(str(resume))}")
+        raise typer.Exit(code=1)
+
+    if suffix not in (".pdf", ".docx"):
         console.print("[red]Error:[/red] Only PDF and DOCX files are supported.")
         raise typer.Exit(code=1)
 
@@ -101,7 +107,7 @@ def check(
         try:
             text = extract_text(resume)
         except Exception as exc:
-            console.print(f"[red]Error reading file:[/red] {exc}")
+            console.print(f"[red]Error reading file:[/red] {escape(str(exc))}")
             raise typer.Exit(code=1)
 
     if not text.strip():
@@ -112,7 +118,7 @@ def check(
         _valid = {"openai", "anthropic", "auto"}
         if llm not in _valid:
             console.print(
-                f"[red]Error:[/red] Invalid --llm value '{llm}'. "
+                f"[red]Error:[/red] Invalid --llm value '{escape(llm)}'. "
                 f"Choose from: {', '.join(sorted(_valid))}."
             )
             raise typer.Exit(code=1)
@@ -131,14 +137,14 @@ def _run_llm(resume_text: str, filepath: Path, provider_flag: str) -> None:
         try:
             result = get_full_analysis(resume_text, provider=provider)
         except Exception as exc:
-            console.print(f"[red]LLM error:[/red] {exc}")
+            console.print(f"[red]LLM error:[/red] {escape(str(exc))}")
             raise typer.Exit(code=1) from exc
 
     console.print()
     console.print(
         Panel(
             Markdown(result.suggestions),
-            title=f"ATS Analysis — {filepath.name}  ({result.provider} / {result.model})",
+            title=escape(f"ATS Analysis — {filepath.name}  ({result.provider} / {result.model})"),
             border_style="cyan",
         )
     )

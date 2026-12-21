@@ -35,8 +35,12 @@ from starlette.datastructures import UploadFile
 from ats_checker.llm import DEFAULT_MODELS, MODEL_OPTIONS, _validate_provider_model
 from ats_checker.web import UploadedResumeAnalysis, analyse_resume_upload
 
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+
 
 def _bad_request(req, exc):
+    if req.headers.get("hx-request") == "true":
+        return _message_box(str(exc.detail), error=True)
     return _page(error=str(exc.detail))
 
 
@@ -121,7 +125,7 @@ def _analysis_form(provider: str = "openai", selected_model: str | None = None) 
                     ),
                     Label(
                         "Resume",
-                        Input(type="file", name="resume", accept=".pdf,.doc,.docx", required=True),
+                        Input(type="file", name="resume", accept=".pdf,.docx", required=True),
                     ),
                     cls="grid-two",
                 ),
@@ -219,8 +223,14 @@ async def analyze(
     if resume is None or not resume.filename:
         raise HTTPException(status_code=400, detail="Upload a resume before running the analysis.")
 
+    file_bytes = await resume.read(MAX_UPLOAD_BYTES + 1)
+    if len(file_bytes) > MAX_UPLOAD_BYTES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Resume exceeds the {MAX_UPLOAD_BYTES // (1024 * 1024)} MiB upload limit.",
+        )
+
     try:
-        file_bytes = await resume.read()
         result = await run_in_threadpool(
             analyse_resume_upload,
             file_bytes,

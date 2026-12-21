@@ -5,10 +5,13 @@ from threading import Event
 
 import pytest
 from bs4 import BeautifulSoup
+from starlette.datastructures import UploadFile
 from starlette.testclient import TestClient
 
+from ats_checker.checker import ATSReport
 from ats_checker.llm import LLMResult
-from fasthtml_app import app
+from ats_checker.web import UploadedResumeAnalysis
+from fasthtml_app import MAX_UPLOAD_BYTES, app
 
 client = TestClient(app)
 
@@ -27,6 +30,38 @@ def test_missing_upload_returns_a_retryable_client_error():
     assert response.status_code == 400
     assert page.select_one(".error") is not None
     assert page.select_one('input[name="resume"]') is not None
+
+
+def test_upload_input_accepts_only_pdf_and_docx():
+    page = BeautifulSoup(client.get("/").text, "html.parser")
+    assert page.select_one('input[name="resume"]')["accept"] == ".pdf,.docx"
+
+
+@pytest.mark.parametrize("extra_bytes,expected_status", [(0, 200), (1, 400)])
+def test_upload_size_is_bounded_before_analysis(extra_bytes, expected_status, monkeypatch):
+    reads, analysed = [], []
+    read = UploadFile.read
+
+    async def record_read(upload, size=-1):
+        reads.append(size)
+        return await read(upload, size)
+
+    def analyse_upload(file_bytes, filename, **kwargs):
+        analysed.append((len(file_bytes), filename))
+        return UploadedResumeAnalysis("Resume", ATSReport(0, []))
+
+    monkeypatch.setattr(UploadFile, "read", record_read)
+    monkeypatch.setattr("fasthtml_app.analyse_resume_upload", analyse_upload)
+    response = client.post(
+        "/analyze", files={"resume": ("resume.pdf", b"x" * (MAX_UPLOAD_BYTES + extra_bytes))},
+    )
+    assert response.status_code == expected_status
+    assert reads == [MAX_UPLOAD_BYTES + 1]
+    if extra_bytes:
+        assert "Resume exceeds the 10 MiB upload limit." in response.text
+        assert analysed == []
+    else:
+        assert analysed == [(MAX_UPLOAD_BYTES, "resume.pdf")]
 
 
 def test_local_files_and_traversal_are_not_served(tmp_path, monkeypatch):
@@ -97,6 +132,16 @@ def test_invalid_model_options_provider_has_a_safe_error_page():
     assert response.status_code == 400
     assert page.select_one(".error") is not None
     assert page.select_one('#provider option[selected]')["value"] == "openai"
+
+
+def test_invalid_model_options_htmx_response_is_an_error_fragment():
+    response = client.get(
+        "/model-options", params={"provider": "invalid"}, headers={"HX-Request": "true"},
+    )
+    fragment = BeautifulSoup(response.text, "html.parser")
+    assert response.status_code == 400
+    assert "Invalid provider 'invalid'" in fragment.select_one(".error").get_text()
+    assert fragment.find(["html", "head", "body", "form", "main"]) is None
 
 
 @pytest.mark.parametrize(

@@ -12,11 +12,27 @@ from .parser import SECTION_HEADINGS, _normalize_heading, split_resume_sections
 # ---------------------------------------------------------------------------
 
 EMAIL_RE = re.compile(r"[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+")
+# Recognize formatted US numbers and international numbers with a country prefix.
 PHONE_RE = re.compile(
-    r"(\+?\d{1,3}[\s.-]?)?\(?\d{2,4}\)?[\s.-]?\d{3,4}[\s.-]?\d{3,4}"
+    r"""
+    (?<![\w+])
+    (?:
+        (?:\+?1[ .\t-]?)? (?:\([0-9]{3}\)[ .\t-]?|[0-9]{3}[ .\t-])
+        [0-9]{3}[ .\t-][0-9]{4}
+        | \+[1-9][0-9]{7,14}
+        | \+ (?=(?:[ .\t()-]*[0-9]){8})
+          (?!(?:[ .\t()-]*[0-9]){16})
+          [1-9][0-9]{0,2} (?:[ .\t-](?:\([0-9]{1,4}\)|[0-9]+))+
+    )
+    (?!\w)
+    """,
+    re.VERBOSE,
 )
 LINKEDIN_RE = re.compile(r"linkedin\.com/in/[\w-]+", re.IGNORECASE)
 URL_RE = re.compile(r"https?://[^\s]+")
+_BULLET_GLYPHS = "•▪▸►●–—"
+_BULLET_PREFIXES = tuple(_BULLET_GLYPHS + "-*")
+_UNUSUAL_CHARACTER_RE = re.compile(rf"[^\x00-\x7F{_BULLET_GLYPHS}’‘“”]")
 
 REQUIRED_SECTIONS = ("Experience", "Education", "Skills")
 OPTIONAL_SECTIONS = ("Professional Summary", "Projects", "Certifications")
@@ -208,7 +224,7 @@ def _check_formatting_hints(text: str) -> CheckResult:
     points = 0
 
     lines = text.strip().splitlines()
-    bullet_lines = [l for l in lines if l.strip().startswith(("•", "-", "–", "▪", "●", "*"))]
+    bullet_lines = [line for line in lines if line.strip().startswith(_BULLET_PREFIXES)]
     if len(bullet_lines) >= 5:
         points += 5
         r.passed.append("Good use of bullet points.")
@@ -224,12 +240,12 @@ def _check_formatting_hints(text: str) -> CheckResult:
         r.warnings.append("Many URLs detected — some ATS systems struggle with excessive links.")
         r.suggestions.append("Keep URLs to essentials: LinkedIn, portfolio, GitHub.")
 
-    if not re.search(r"[^\x00-\x7F]", text.replace("•", "").replace("–", "").replace("'", "")):
+    if not _UNUSUAL_CHARACTER_RE.search(text):
         points += 5
         r.passed.append("No unusual special characters found.")
     else:
         r.warnings.append("Non-ASCII characters detected — some ATS parsers may misread them.")
-        r.suggestions.append("Replace fancy characters (curly quotes, em-dashes) with plain equivalents.")
+        r.suggestions.append("Replace unusual symbols with plain-text equivalents.")
 
     r.score = points
     return r

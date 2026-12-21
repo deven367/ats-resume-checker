@@ -31,6 +31,28 @@ class TestContactInfo:
         assert r.score == 5
         assert len(r.passed) == 1
 
+    @pytest.mark.parametrize("text", [
+        "Graduation years: 2019 2020 2021",
+        "Degree dates: 2019-2020-2021",
+        "ID 12345678",
+        "ID 1234567890",
+        "Account 1555-123-45678",
+    ])
+    def test_years_and_ids_do_not_count_as_phones(self, text):
+        result = _check_contact_info(text)
+        assert "No phone number detected." in result.warnings
+        assert result.score == 0
+
+    @pytest.mark.parametrize("number", [
+        "(555) 123-4567", "555-123-4567", "555.123.4567", "555 123 4567",
+        "1-555-123-4567", "+1 555 123 4567", "+44 20 7946 0958", "+442079460958",
+        "+49 (30) 123456", "+33 1 23 45 67 89", "+91 98765 43210", "+91 9876543210",
+    ])
+    def test_formatted_phone_numbers_count(self, number):
+        result = _check_contact_info(f"Phone: {number}")
+        assert "Phone number found." in result.passed
+        assert result.score == 5
+
 
 class TestSections:
     def test_all_sections(self, good_resume_text: str):
@@ -92,6 +114,18 @@ class TestFormattingHints:
         plain = _check_formatting_hints("\n".join(lines))
         bulleted = _check_formatting_hints("\n".join(f"- {line}" for line in lines))
         assert bulleted.score == plain.score + 5
+
+    @pytest.mark.parametrize("bullet", list("•▪▸►●–—"))
+    def test_common_bullets_and_curly_quotes_keep_formatting_credit(self, bullet):
+        result = _check_formatting_hints(
+            "\n".join([f"{bullet} Delivered client’s ‘internal’ and “external” projects"] * 5)
+        )
+        assert result.score == 15
+        assert not result.warnings
+
+    def test_unusual_characters_still_cost_formatting_credit(self):
+        result = _check_formatting_hints("• Delivered a project ★")
+        assert any("Non-ASCII characters" in warning for warning in result.warnings)
 
 
 class TestSkillsKeywords:
