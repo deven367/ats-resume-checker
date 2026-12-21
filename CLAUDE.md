@@ -35,6 +35,7 @@ ats-check path/to/resume.pdf                # rule-based check only
 ats-check resume.docx --llm auto            # + LLM suggestions (auto-detect provider)
 ats-check resume.docx --llm openai          # force OpenAI (gpt-5.4)
 ats-check resume.docx --llm anthropic       # force Anthropic (claude-opus-4-6)
+ats-check resume.pdf --json --include-text  # structured output for agents (see SKILL.md)
 python -m ats_checker resume.docx            # module invocation
 ```
 
@@ -95,3 +96,5 @@ python -m ats_checker resume.docx            # module invocation
 - Scoring shares parser heading aliases, matches distinct whole-word verbs, and awards numeric credit only for English achievement contexts, not dates/contact metadata or link contents.
 - Legacy binary `.doc` files are rejected everywhere with conversion guidance; corrupt uploads never leak server temp paths, and `/analyze` enforces a 10 MiB cap while HTMX 400s return fragments.
 - Prompts resolve the current date at call time, OpenAI requests omit custom `temperature`, `--llm auto` prioritizes configured keys and reports all provider errors, and CLI output escapes Rich markup.
+- `--json` stdout carries only the payload (no Rich output); errors are one-line `{"error": ...}` JSON, the last line of stderr, with exit 1. Route new CLI errors through `_fail()` and update `SKILL.md` and README when the payload changes.
+- The PyPI package `ats-resume-checker` belongs to an unrelated author. Docs must use `uvx --from git+https://github.com/deven367/ats-resume-checker ats-check`, never `uvx ats-resume-checker`.

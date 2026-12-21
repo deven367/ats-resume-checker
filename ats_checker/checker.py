@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 
 from .parser import SECTION_HEADINGS, _normalize_heading, split_resume_sections
 
@@ -298,3 +298,19 @@ def analyse_resume(text: str) -> ATSReport:
     checks = [fn(text) for fn in ALL_CHECKS]
     total = sum(c.score for c in checks)
     return ATSReport(overall_score=total, checks=checks)
+
+
+def report_to_dict(report: ATSReport, text: str) -> dict:
+    """Return a JSON-serializable report for the resume *text* it was built from.
+
+    ``sections_detected`` lists the distinct ``split_resume_sections`` titles in order,
+    so it is ``["Resume"]`` when no standard heading was recognized.
+    """
+    titles = (title for title, _ in split_resume_sections(text))
+    return {
+        "overall_score": report.overall_score,
+        "max_score": sum(check.max_score for check in report.checks),
+        "word_count": len(text.split()),
+        "sections_detected": list(dict.fromkeys(titles)),
+        "checks": [asdict(check) for check in report.checks],
+    }
