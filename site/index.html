@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Scripts come from this site only (blob: covers the hash-checked PDF and DOCX readers), and the
+     page can connect only to the hosts listed in connect-src. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob:; worker-src blob:; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.openai.com https://api.anthropic.com https://cdn.jsdelivr.net/npm/; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>ATS Resume Checker</title>
+<meta name="description" content="Score your resume for ATS compatibility in your browser. Free, instant and private, with an optional AI review using your own OpenAI or Anthropic key.">
+<meta property="og:title" content="ATS Resume Checker">
+<meta property="og:description" content="Score your resume for ATS compatibility in your browser. Free, instant and private.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://deven367.github.io/ats-resume-checker/">
+<link rel="canonical" href="https://deven367.github.io/ats-resume-checker/">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+<script src="theme.js"></script>
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<svg width="0" height="0" class="sprite" aria-hidden="true">
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4 2.5 20h19L12 4z"/><path d="M12 10v4.5"/><path d="M12 17.4v.1"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11"/><path d="M7.5 11 12 15.5 16.5 11"/><path d="M5 20h14"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 16V5"/><path d="M7.5 9 12 4.5 16.5 9"/><path d="M5 20h14"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4.3L4 8.5"/><path d="M4 4v4.5h4.5"/><path d="M4 13a8 8 0 0 0 14.3 4.3L20 15.5"/><path d="M20 20v-4.5h-4.5"/></symbol>
+  <symbol id="i-prompt" viewBox="0 0 24 24"><path d="M5 7l5 5-5 5"/><path d="M12.5 17H19"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></symbol>
+</svg>
+
+<div class="page">
+  <header class="top">
+    <img src="favicon.svg" width="28" height="28" alt="">
+    <h1>ATS Resume Checker</h1>
+    <a class="btn quiet" href="https://github.com/deven367/ats-resume-checker">GitHub</a>
+    <button class="icon-btn" type="button" id="themeToggle" aria-label="Switch theme">
+      <svg class="ic when-light" aria-hidden="true"><use href="#i-moon"/></svg>
+      <svg class="ic when-dark" aria-hidden="true"><use href="#i-sun"/></svg>
+    </button>
+  </header>
+
+  <!-- AI agent entrypoint -->
+  <section class="agent" id="agent" aria-label="Use it with an AI agent">
+    <button class="agent-title" type="button" id="agentToggle" aria-expanded="false" aria-controls="agentBody">
+      <svg class="ic" aria-hidden="true"><use href="#i-prompt"/></svg>
+      <span>Use it with your AI agent</span>
+      <svg class="ic chev" aria-hidden="true"><use href="#i-chev"/></svg>
+    </button>
+    <div class="agent-body" id="agentBody">
+      <div class="seg" role="group" aria-label="Agent" id="agentSeg">
+        <button type="button" data-agent="claude" aria-pressed="true">Claude Code</button>
+        <button type="button" data-agent="codex" aria-pressed="false">Codex</button>
+      </div>
+      <div class="cmd">
+        <span class="eyebrow">Install skill</span>
+        <code id="skillCmd">curl -fsSL --create-dirs -o .claude/skills/ats-resume-checker/SKILL.md https://raw.githubusercontent.com/deven367/ats-resume-checker/main/SKILL.md</code>
+        <button class="copy" type="button" data-copy="skillCmd" aria-label="Copy skill install command"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy</span></button>
+      </div>
+      <div class="cmd">
+        <span class="eyebrow">Or run it</span>
+        <code id="uvxCmd">uvx --from git+https://github.com/deven367/ats-resume-checker ats-check &lt;resume.pdf&gt; --json --include-text</code>
+        <button class="copy" type="button" data-copy="uvxCmd" aria-label="Copy uvx command"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy</span></button>
+      </div>
+    </div>
+  </section>
+
+  <main class="wb">
+    <!-- Privacy, mode, provider, key, model -->
+    <section class="surface" aria-label="Privacy, mode and provider">
+      <div class="bar-top">
+        <p class="privacy">
+          <svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg>
+          <span><strong>100% client-side</strong> — your resume and API key stay in your browser; sent only to your chosen provider.</span>
+        </p>
+        <div class="seg wide" role="group" aria-label="Mode" id="modeSeg">
+          <button type="button" data-mode="offline" aria-pressed="true">Offline score</button>
+          <button type="button" data-mode="ai" aria-pressed="false">AI review</button>
+        </div>
+      </div>
+      <div class="bar-fields" id="fields" hidden>
+        <div class="f">
+          <span class="eyebrow" id="provLabel">Provider</span>
+          <div class="seg wide" role="group" aria-labelledby="provLabel" id="provSeg">
+            <button type="button" data-provider="openai" aria-pressed="true">OpenAI</button>
+            <button type="button" data-provider="anthropic" aria-pressed="false">Anthropic</button>
+          </div>
+        </div>
+        <div class="f key">
+          <label class="eyebrow" for="apiKey">API key</label>
+          <div class="keywrap">
+            <input class="input" id="apiKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" data-1p-ignore data-lpignore="true" aria-describedby="keyHint">
+            <button type="button" id="keyToggle" aria-label="Show API key" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg></button>
+          </div>
+          <span class="hint" id="keyHint"><i class="dot idle"></i><span></span></span>
+        </div>
+        <div class="f">
+          <label class="eyebrow" for="model">Model</label>
+          <div class="row">
+            <div class="select">
+              <select id="model" aria-describedby="modelHint"></select>
+              <svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg>
+            </div>
+            <button class="icon-btn" type="button" id="refresh" aria-label="Refresh model list" title="Refresh model list"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg></button>
+          </div>
+          <span class="hint"><span id="modelHint"></span></span>
+        </div>
+        <button class="btn primary run" type="button" id="runBtn">Run review</button>
+      </div>
+    </section>
+
+    <div class="cols">
+      <div class="left">
+        <!-- Resume file -->
+        <section class="surface file" id="drop" aria-label="Resume file">
+          <input type="file" id="fileInput" accept=".pdf,.docx" aria-label="Resume file" tabindex="-1" hidden>
+          <div class="file-empty" id="fileEmpty">
+            <p class="file-lead">Drop your resume here</p>
+            <p class="fsub">PDF or DOCX, up to 10 MiB. Parsed in your browser.</p>
+            <div class="file-actions">
+              <button class="btn primary" type="button" data-pick>Choose file</button>
+              <button class="btn" type="button" id="sampleBtn">Try sample resume</button>
+            </div>
+          </div>
+          <div id="fileLoaded" hidden>
+            <div class="file-row">
+              <span class="ext" id="fileExt"></span>
+              <div class="file-txt">
+                <div class="fname" id="fileName"></div>
+                <div class="fsub" id="fileSub"></div>
+              </div>
+              <button class="icon-btn" type="button" data-pick aria-label="Replace file" title="Replace file"><svg class="ic" aria-hidden="true"><use href="#i-up"/></svg></button>
+            </div>
+            <ul class="chips" id="chips" aria-label="Detected sections"></ul>
+            <p class="drop-hint">Drop a PDF or DOCX here to replace. Parsed in your browser.</p>
+          </div>
+          <p class="notice bad" id="fileError" role="alert" hidden></p>
+        </section>
+
+        <!-- Offline scorecard -->
+        <section class="surface" aria-label="Offline ATS score">
+          <div class="gauge-row">
+            <svg class="gauge" id="gauge" viewBox="0 0 88 88" role="img" aria-label="No score yet">
+              <circle class="g-track" cx="44" cy="44" r="36"/>
+              <circle class="g-arc" id="gaugeArc" cx="44" cy="44" r="36" pathLength="100" stroke-dasharray="0 100"/>
+              <text class="g-num" id="gaugeNum" x="44" y="49" text-anchor="middle">–</text>
+              <text class="g-of" x="44" y="62" text-anchor="middle">/100</text>
+            </svg>
+            <div class="g-txt">
+              <div class="eyebrow">Offline ATS score</div>
+              <div class="g-stat" id="scoreStat">7 checks, instantly</div>
+              <div class="g-sub" id="scoreSub">Free, and no API key needed</div>
+            </div>
+          </div>
+          <div class="checks" id="checks"></div>
+        </section>
+      </div>
+
+      <!-- Results -->
+      <section class="surface right" id="right" aria-label="Results">
+        <div class="rhead">
+          <div class="seg" role="tablist" aria-label="AI review">
+            <button type="button" role="tab" id="tab-crit" aria-controls="panel-crit" aria-selected="true">AI Critique</button>
+            <button type="button" role="tab" id="tab-opt" aria-controls="panel-opt" aria-selected="false" tabindex="-1">Optimized Resume</button>
+          </div>
+          <span class="meta" id="meta"></span>
+        </div>
+
+        <!-- Offline mode -->
+        <div class="panel" id="offlinePanel">
+          <div id="fixes" hidden>
+            <div class="sub-h"><span class="eyebrow">Fix these first</span><span class="eyebrow" id="fixTotal"></span></div>
+            <ul class="fix-list" id="fixList"></ul>
+          </div>
+          <div class="empty">
+            <p id="offlineText"></p>
+            <button class="btn" type="button" id="enableAI">Switch to AI review</button>
+          </div>
+        </div>
+
+        <!-- AI mode without a result -->
+        <div class="panel" id="aiEmpty" hidden>
+          <p class="notice bad" id="aiError" role="alert" hidden></p>
+          <div class="empty" id="aiHelp"><p></p></div>
+          <div class="skeleton" id="aiBusy" aria-hidden="true" hidden><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
+
+        <!-- AI Critique -->
+        <div class="panel" role="tabpanel" id="panel-crit" aria-labelledby="tab-crit" tabindex="0" hidden>
+          <div class="duo" id="duo">
+            <div><span class="eyebrow">Offline score</span><b><span id="duoRule"></span><small>/100</small></b></div>
+            <div><span class="eyebrow">AI estimate</span><b><span id="duoAi"></span><small>/100</small></b></div>
+          </div>
+          <div class="prose" id="critique"></div>
+        </div>
+
+        <!-- Optimized Resume -->
+        <div class="panel" role="tabpanel" id="panel-opt" aria-labelledby="tab-opt" tabindex="0" hidden>
+          <div class="empty" id="optMissing">
+            <p>The model did not return a separate resume. Its full reply is under AI Critique. Run the review again or try another model.</p>
+          </div>
+          <div id="optReady">
+            <div class="opt-bar">
+              <div class="seg" role="group" aria-label="View" id="viewSeg">
+                <button type="button" data-view="preview" aria-pressed="true">Preview</button>
+                <button type="button" data-view="raw" aria-pressed="false">Raw Markdown</button>
+              </div>
+              <div class="opt-actions">
+                <button class="btn" type="button" data-copy="viewRaw"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy Markdown</span></button>
+                <button class="btn" type="button" id="dlBtn"><svg class="ic" aria-hidden="true"><use href="#i-down"/></svg><span>Download .md</span></button>
+              </div>
+            </div>
+            <div class="rescore">
+              <span class="eyebrow">Rewrite re-scored offline</span>
+              <b id="rescore"></b><span class="pts" id="rescoreDelta"></span>
+              <span class="muted" id="rescoreNote"></span>
+            </div>
+            <article class="paper" id="viewPreview" aria-label="Optimized resume preview"></article>
+            <pre class="raw" id="viewRaw" aria-label="Optimized resume Markdown" hidden></pre>
+          </div>
+        </div>
+
+        <p class="sent" id="sent" hidden>
+          <svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg>
+          <span>This review sent your resume text to <code id="sentHost"></code> and nowhere else<span id="sentTokens"></span></span>
+        </p>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <p>The score follows simple English-language rules. It does not come from a real ATS or an employer, so skip any tip that would make your resume worse.</p>
+    <p>The PDF and DOCX readers load from jsDelivr when you open a file, at pinned and hash-checked versions. Your file is never uploaded.</p>
+  </footer>
+</div>
+
+<div class="sr" role="status" id="status"></div>
+<noscript><p class="noscript">This page scores your resume in the browser, so it needs JavaScript.</p></noscript>
+</body>
+</html>

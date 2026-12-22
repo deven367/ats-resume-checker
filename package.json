@@ -1,0 +1,9 @@
+{
+  "name": "ats-resume-checker-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/site/*.test.mjs",
+    "test:browser": "node tests/site/browser-smoke.mjs"
+  }
+}

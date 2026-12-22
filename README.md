@@ -1,10 +1,16 @@
 # ATS Resume Checker
 
-A simple CLI tool that scores your resume for ATS (Applicant Tracking System) compatibility, gives actionable feedback, and optionally asks an LLM for personalized next steps.
+[![Tests](https://github.com/deven367/ats-resume-checker/actions/workflows/tests.yml/badge.svg)](https://github.com/deven367/ats-resume-checker/actions/workflows/tests.yml)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)](pyproject.toml)
+[![Web App](https://img.shields.io/badge/web%20app-deven367.github.io-0f766e)](https://deven367.github.io/ats-resume-checker/)
+
+Score PDF and DOCX resumes for ATS (Applicant Tracking System) compatibility with deterministic offline rules, structured JSON for AI agents, or an optional LLM review and rewrite.
+
+> **Try it in your browser:** [deven367.github.io/ats-resume-checker](https://deven367.github.io/ats-resume-checker/) — 100% client-side, no install, and your resume never leaves your device unless you run an optional AI review with your own OpenAI or Anthropic key.
 
 ## Use it with an AI agent
 
-Install the [skill](SKILL.md) for your agent with one line, from your workspace root.
+Install the [skill](SKILL.md) with one line from your workspace root:
 
 **Claude Code**
 
@@ -18,87 +24,57 @@ curl -fsSL --create-dirs -o .claude/skills/ats-resume-checker/SKILL.md https://r
 curl -fsSL --create-dirs -o .agents/skills/ats-resume-checker/SKILL.md https://raw.githubusercontent.com/deven367/ats-resume-checker/main/SKILL.md
 ```
 
-Then ask the agent to check your resume. It scores the file locally with `uvx` (no clone or extra API key needed), explains the result and can edit your resume source and re-score it. The agent reads your resume text, so its provider sees it too.
+Then ask the agent to check your resume. It runs the local scorer via `uvx` (no clone or separate API key needed), explains the highest-impact fixes, and can edit your resume source and re-score it in a loop.
 
-**Without installing the skill**, paste this prompt into Claude Code, Codex or another coding agent:
+**Without installing the skill**, paste this prompt into Claude Code, Codex, or another coding agent:
 
 ```text
 Score my resume at <path/to/resume.pdf> for ATS compatibility: follow the SKILL.md in https://github.com/deven367/ats-resume-checker and show me the most important fixes first.
 ```
 
-## What it checks
+## CLI quick start
 
-| Check                | Weight | What it looks for                                   |
-|----------------------|--------|-----------------------------------------------------|
-| Contact Information  | 15     | Email, phone number, LinkedIn URL                   |
-| Standard Sections    | 20     | Standalone Experience, Education, and Skills headings |
-| Action Verbs         | 15     | Distinct, whole-word action verbs                   |
-| Quantifiable Results | 15     | Achievement percentages, money, counts, and timings |
-| Resume Length        | 10     | Word count (sweet spot: 300-800 words for 1 page)   |
-| Formatting & ATS Tips| 15     | Bullet points, URLs, special characters             |
-| Skills / Keywords    | 10     | Dedicated skills section with parseable keywords    |
-
-Summary, Projects, and Certifications are optional. Section checks reuse the parser's
-heading aliases; keyword-list credit is scoped to Skills content. Contact numbers,
-dates, and numbers in links are not achievement metrics. Metric contexts are English.
-
-## Installation
-
-Requires Python 3.10+.
-
-Run it without cloning, using [`uv`](https://docs.astral.sh/uv/):
+Requires Python 3.10+. Run directly without cloning using [`uv`](https://docs.astral.sh/uv/):
 
 ```bash
+# Offline rule-based score (PDF or DOCX; no API key needed)
 uvx --from git+https://github.com/deven367/ats-resume-checker ats-check path/to/resume.pdf
-```
-
-This project is not on PyPI. The `ats-resume-checker` package there is unrelated, so keep the `--from` part.
-
-From a clone:
-
-```bash
-# With uv (recommended)
-uv sync
-
-# Or with pip
-pip install -e .
-```
-
-To also install the Anthropic provider:
-
-```bash
-uv sync --group anthropic
-```
-
-To run the simple web UI:
-
-```bash
-uv sync --group web
-```
-
-## Usage
-
-```bash
-# Rule-based check only (no API key needed)
-ats-check path/to/resume.pdf
-ats-check path/to/resume.docx
-
-# Add LLM-powered next steps (requires OPENAI_API_KEY or ANTHROPIC_API_KEY)
-ats-check resume.pdf --llm auto          # auto-detect provider from env
-ats-check resume.pdf --llm openai        # force OpenAI (default: gpt-5.4)
-ats-check resume.pdf --llm anthropic     # force Anthropic (default: claude-opus-4-6)
 
 # Structured JSON for scripts and AI agents
-ats-check resume.pdf --json
-ats-check resume.pdf --json --include-text   # also include the extracted text and sections
+uvx --from git+https://github.com/deven367/ats-resume-checker ats-check path/to/resume.pdf --json --include-text
 
-# Run as a Python module
-python -m ats_checker resume.pdf
+# Full LLM review + ATS-optimized rewrite (uses OPENAI_API_KEY or ANTHROPIC_API_KEY)
+uvx --from git+https://github.com/deven367/ats-resume-checker ats-check path/to/resume.pdf --llm auto
 ```
+
+> This package is not published on PyPI—the `ats-resume-checker` package there is unrelated. Always keep `--from git+https://github.com/deven367/ats-resume-checker`.
+
+From a local clone:
+
+```bash
+uv sync                          # base CLI + OpenAI (add --group anthropic as needed)
+uv run ats-check resume.docx     # or: uv run python -m ats_checker resume.docx
+uv run ats-check resume.pdf --llm openai     # default: gpt-5.4
+uv run ats-check resume.pdf --llm anthropic  # default: claude-opus-4-6
+```
+
+## What it checks
+
+| Check                 | Weight | What it looks for                                      |
+|-----------------------|--------|--------------------------------------------------------|
+| Contact Information   | 15     | Email, formatted phone number, LinkedIn URL            |
+| Standard Sections     | 20     | Standalone Experience, Education, and Skills headings  |
+| Action Verbs          | 15     | Distinct, whole-word action verbs                      |
+| Quantifiable Results  | 15     | Achievement percentages, money, counts, and timings    |
+| Resume Length         | 10     | Word count (sweet spot: 300–800 words for 1 page)      |
+| Formatting & ATS Tips | 15     | Bullet points, URL count, unusual special characters   |
+| Skills / Keywords     | 10     | Dedicated skills section with parseable keywords       |
+
+Summary, Projects, and Certifications are optional and never penalized when absent. DOCX extraction includes tables, section headers/footers, and native list markers; legacy binary `.doc` files are rejected with conversion guidance. Contact numbers, dates, and URLs are excluded from achievement metrics (metric contexts are English).
 
 ### JSON output
 
-`--json` prints one JSON object to stdout and nothing else:
+`--json` prints a single JSON object to stdout with no ANSI formatting:
 
 ```json
 {
@@ -120,89 +96,33 @@ python -m ats_checker resume.pdf
 }
 ```
 
-- `--include-text` adds `text` (the full extracted text) and `sections` (a list of `title` and `content`). It requires `--json`.
-- `sections_detected` is `["Resume"]` when no standard heading is recognized.
-- With `--llm`, the LLM replaces the rule-based checks, so the object holds `file`, `provider`, `model` and `suggestions` (Markdown) instead of scores.
-- If the resume cannot be analysed, the exit code is 1, stdout is empty and the last line of stderr is `{"error": "..."}` (`uvx` and the PDF library may log above it). Command-line usage mistakes, such as an unknown option, exit with code 2 and a plain-text message.
+- `--include-text` (requires `--json`) adds `text` and `sections` (`title`, `content`).
+- `--json --llm <provider>` outputs `{file, provider, model, suggestions}` instead of rule scores.
+- Failures exit `1` with empty stdout and `{"error": "..."}` on the last line of stderr (CLI usage errors exit `2`).
 
-DOCX extraction includes tables, section headers/footers, and native Word list markers.
+## Web app (GitHub Pages)
 
-LLM prompts preserve complete section content when it fits the input limit.
-Token-limit responses raise an explicit error instead of presenting a partial analysis
-as complete; Anthropic feedback includes every text block.
+[`site/`](site) is a zero-build, 100% client-side web app deployed to [deven367.github.io/ats-resume-checker](https://deven367.github.io/ats-resume-checker/) via [`.github/workflows/pages.yml`](.github/workflows/pages.yml):
 
-## Web UI
+- **Instant offline score:** extracts PDF/DOCX text in the browser and runs the same seven checks as the CLI (verified field-by-field by Python↔JS parity tests).
+- **Optional AI review (BYOK):** calls OpenAI or Anthropic directly from your browser with your own key (held in memory only), renders a critique and an ATS-optimized resume preview with Copy/Download, and re-scores the rewrite offline.
+- **Privacy & security:** strict Content-Security-Policy limits network hosts to `api.openai.com`, `api.anthropic.com`, and `cdn.jsdelivr.net` (which serves pinned, hash-checked PDF/DOCX readers).
 
-The repo now includes a minimal FastHTML frontend in `fasthtml_app.py`.
+Preview locally (ES modules require HTTP rather than `file://`):
 
 ```bash
-.venv/bin/python fasthtml_app.py
+python -m http.server -d site 8000
 ```
 
-The UI lets a user:
-
-- choose OpenAI or Anthropic
-- switch between a small set of supported models for that provider
-- paste the matching API key
-- upload a PDF or DOCX resume
-- click **Analyze** for a full LLM ATS review and an optimized resume
-- read Markdown feedback rendered server-side, with raw HTML and unsafe links disabled
-
-Web API keys go directly to request-local SDK clients; the process environment is
-unchanged. Parsing and provider calls run off the event loop. Python callers can pass
-`api_key=` with an explicit provider; the CLI continues to use environment credentials.
-Invalid provider/model selections and missing uploads return HTTP 400 with a safe retry
-form. Selections are validated before resume extraction or provider calls.
-
-Current default models:
-
-- OpenAI: `gpt-5.4`
-- Anthropic: `claude-opus-4-6`
-
-## Deployment
-
-GitHub Pages is **not** enough for this app as written. The current parser and analysis logic run in Python, and the OpenAI call should happen server-side.
-
-Use one of these instead:
-
-- Railway / Render / Fly.io / any Python host that can run a FastHTML app
-- GitHub Pages only if you split the app into a static frontend plus a separate backend API
-
-The web app does not serve local files. If static assets are added, mount a dedicated
-asset directory with path-confined static serving; do not expose the working directory.
-
-## Example output
-
-```
-╭──── ATS Score — resume.pdf ────╮
-│          72 / 100              │
-╰────────────────────────────────╯
-
-  Contact Information  [10/15]
-    ✓ Email address found.
-    ✓ Phone number found.
-    ✗ No LinkedIn profile link detected.
-    → Add your LinkedIn profile URL (linkedin.com/in/yourname).
-
-  ...
-
-╭──── AI Next Steps (OpenAI / gpt-5.4) ────────╮
-│                                               │
-│  1. Add a 'Projects' section showcasing ...   │
-│  2. Expand bullet points with more detail ... │
-│  3. Replace em-dashes with plain hyphens ...  │
-│                                               │
-╰───────────────────────────────────────────────╯
-```
+*Note:* The browser DOCX parser reads text inside Word content controls and tracked insertions, which `python-docx` skips, so template-heavy DOCX files may score slightly differently between the web app and CLI.
 
 ## Development
 
 ```bash
-# Run tests
-uv sync --locked --group test --group anthropic --group web
-uv run pytest tests/ -v
+uv sync --locked --group test --group anthropic
+uv run pytest tests/ -v                            # full suite + Python↔JS parity (80% branch coverage gate)
+npm test                                           # site JS unit tests (Node 22+, no npm install needed)
+npm run test:browser                               # headless Chromium smoke test (requires network)
 ```
 
-Tests run in CI on Python 3.10, 3.11, and 3.12 via GitHub Actions.
-Coverage is collected on every full run; CI fails below 80%. For a focused regression
-run, use `--no-cov` so a single test module is not evaluated against the full-suite gate.
+CI runs on Python 3.10–3.12 with Node 22 via GitHub Actions. Use `--no-cov` for single-file pytest runs.
