@@ -2,11 +2,11 @@
 
 [![Tests](https://github.com/deven367/ats-resume-checker/actions/workflows/tests.yml/badge.svg)](https://github.com/deven367/ats-resume-checker/actions/workflows/tests.yml)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)](pyproject.toml)
-[![Web App](https://img.shields.io/badge/web%20app-deven367.github.io-0f766e)](https://deven367.github.io/ats-resume-checker/)
+[![Web App](https://img.shields.io/badge/web%20app-stilltrying.io-0f766e)](https://stilltrying.io/ats-resume-checker/)
 
 Score PDF and DOCX resumes for ATS (Applicant Tracking System) compatibility with deterministic offline rules, structured JSON for AI agents, or an optional LLM review and rewrite.
 
-> **Try it in your browser:** [deven367.github.io/ats-resume-checker](https://deven367.github.io/ats-resume-checker/) — 100% client-side, no install, and your resume never leaves your device unless you run an optional AI review with your own OpenAI or Anthropic key.
+> **Try it in your browser:** [stilltrying.io/ats-resume-checker](https://stilltrying.io/ats-resume-checker/) — 100% client-side, no install, and your resume never leaves your device unless you run an optional AI review with your own OpenAI or Anthropic key.
 
 ## Use it with an AI agent
 
@@ -102,7 +102,7 @@ Summary, Projects, and Certifications are optional and never penalized when abse
 
 ## Web app (GitHub Pages)
 
-[`site/`](site) is a zero-build, 100% client-side web app deployed to [deven367.github.io/ats-resume-checker](https://deven367.github.io/ats-resume-checker/) via [`.github/workflows/pages.yml`](.github/workflows/pages.yml):
+[`site/`](site) is a zero-build, 100% client-side web app deployed to [stilltrying.io/ats-resume-checker](https://stilltrying.io/ats-resume-checker/) via [`.github/workflows/pages.yml`](.github/workflows/pages.yml):
 
 - **Instant offline score:** extracts PDF/DOCX text in the browser and runs the same seven checks as the CLI (verified field-by-field by Python↔JS parity tests).
 - **Optional AI review (BYOK):** calls OpenAI or Anthropic directly from your browser with your own key (held in memory only), renders a critique and an ATS-optimized resume preview with Copy/Download, and re-scores the rewrite offline.
