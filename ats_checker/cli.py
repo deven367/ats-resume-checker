@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import json
+from contextlib import nullcontext
 from pathlib import Path
-from typing import Optional
+from typing import NoReturn, Optional
 
 import typer
 from rich.console import Console
@@ -13,11 +15,25 @@ from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
-from .checker import ATSReport, CheckResult, analyse_resume
-from .parser import LEGACY_DOC_ERROR, extract_text
+from .checker import ATSReport, CheckResult, analyse_resume, report_to_dict
+from .parser import LEGACY_DOC_ERROR, extract_text, split_resume_sections
 
 app = typer.Typer(help="ATS Resume Checker — score and improve your resume.")
 console = Console()
+
+
+def _fail(message: str, *, json_output: bool, label: str = "") -> NoReturn:
+    """Report an error and exit 1: one line of JSON on stderr, or Rich text on stdout."""
+    if json_output:
+        typer.echo(json.dumps({"error": f"{label}: {message}" if label else message}), err=True)
+    else:
+        console.print(f"[red]{label or 'Error'}:[/red] {escape(message)}")
+    raise typer.Exit(code=1)
+
+
+def _status(message: str, *, json_output: bool):
+    """Show a spinner, except in JSON mode where stdout carries only the payload."""
+    return nullcontext() if json_output else console.status(message)
 
 
 def _score_color(score: int) -> str:
@@ -88,57 +104,90 @@ def check(
             "Requires OPENAI_API_KEY or ANTHROPIC_API_KEY env var."
         ),
     ),
+    json_output: bool = typer.Option(
+        False, "--json", help="Output structured JSON for scripts and AI agents."
+    ),
+    include_text: bool = typer.Option(
+        False,
+        "--include-text",
+        help="Include extracted resume text and detected sections in --json output.",
+    ),
 ) -> None:
     """Analyse a resume for ATS compatibility and suggest improvements."""
+    if include_text and not json_output:
+        _fail("--include-text requires --json.", json_output=json_output)
+
     suffix = resume.suffix.lower()
     if suffix == ".doc":
-        console.print(f"[red]Error:[/red] {LEGACY_DOC_ERROR}")
-        raise typer.Exit(code=1)
+        _fail(LEGACY_DOC_ERROR, json_output=json_output)
 
     if not resume.exists():
-        console.print(f"[red]Error:[/red] File not found: {escape(str(resume))}")
-        raise typer.Exit(code=1)
+        _fail(f"File not found: {resume}", json_output=json_output)
 
     if suffix not in (".pdf", ".docx"):
-        console.print("[red]Error:[/red] Only PDF and DOCX files are supported.")
-        raise typer.Exit(code=1)
+        _fail("Only PDF and DOCX files are supported.", json_output=json_output)
 
-    with console.status("Parsing resume…"):
+    with _status("Parsing resume…", json_output=json_output):
         try:
             text = extract_text(resume)
         except Exception as exc:
-            console.print(f"[red]Error reading file:[/red] {escape(str(exc))}")
-            raise typer.Exit(code=1)
+            _fail(str(exc), json_output=json_output, label="Error reading file")
 
     if not text.strip():
-        console.print("[red]Error:[/red] Could not extract any text from the file.")
-        raise typer.Exit(code=1)
+        _fail("Could not extract any text from the file.", json_output=json_output)
 
     if llm is not None:
         _valid = {"openai", "anthropic", "auto"}
         if llm not in _valid:
-            console.print(
-                f"[red]Error:[/red] Invalid --llm value '{escape(llm)}'. "
-                f"Choose from: {', '.join(sorted(_valid))}."
+            _fail(
+                f"Invalid --llm value '{llm}'. Choose from: {', '.join(sorted(_valid))}.",
+                json_output=json_output,
             )
-            raise typer.Exit(code=1)
+
+    if json_output:
+        _emit_json(text, resume, llm, include_text=include_text)
+    elif llm is not None:
         _run_llm(text, resume, llm)
     else:
-        report = analyse_resume(text)
-        _render_report(report, resume)
+        _render_report(analyse_resume(text), resume)
 
 
-def _run_llm(resume_text: str, filepath: Path, provider_flag: str) -> None:
+def _get_llm_result(resume_text: str, provider_flag: str, *, json_output: bool):
     from .llm import get_full_analysis
 
     provider = None if provider_flag == "auto" else provider_flag
 
-    with console.status("Asking LLM to analyse resume…"):
+    with _status("Asking LLM to analyse resume…", json_output=json_output):
         try:
-            result = get_full_analysis(resume_text, provider=provider)
+            return get_full_analysis(resume_text, provider=provider)
         except Exception as exc:
-            console.print(f"[red]LLM error:[/red] {escape(str(exc))}")
-            raise typer.Exit(code=1) from exc
+            _fail(str(exc), json_output=json_output, label="LLM error")
+
+
+def _emit_json(
+    resume_text: str, filepath: Path, provider_flag: str | None, *, include_text: bool
+) -> None:
+    payload: dict = {"file": filepath.name}
+    if provider_flag is None:
+        payload |= report_to_dict(analyse_resume(resume_text), resume_text)
+    else:
+        result = _get_llm_result(resume_text, provider_flag, json_output=True)
+        payload |= {
+            "provider": result.provider,
+            "model": result.model,
+            "suggestions": result.suggestions,
+        }
+    if include_text:
+        payload["text"] = resume_text
+        payload["sections"] = [
+            {"title": title, "content": content}
+            for title, content in split_resume_sections(resume_text)
+        ]
+    typer.echo(json.dumps(payload, indent=2))
+
+
+def _run_llm(resume_text: str, filepath: Path, provider_flag: str) -> None:
+    result = _get_llm_result(resume_text, provider_flag, json_output=False)
 
     console.print()
     console.print(

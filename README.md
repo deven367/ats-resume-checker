@@ -2,6 +2,30 @@
 
 A simple CLI tool that scores your resume for ATS (Applicant Tracking System) compatibility, gives actionable feedback, and optionally asks an LLM for personalized next steps.
 
+## Use it with an AI agent
+
+Install the [skill](SKILL.md) for your agent with one line, from your workspace root.
+
+**Claude Code**
+
+```bash
+curl -fsSL --create-dirs -o .claude/skills/ats-resume-checker/SKILL.md https://raw.githubusercontent.com/deven367/ats-resume-checker/main/SKILL.md
+```
+
+**Codex**
+
+```bash
+curl -fsSL --create-dirs -o .agents/skills/ats-resume-checker/SKILL.md https://raw.githubusercontent.com/deven367/ats-resume-checker/main/SKILL.md
+```
+
+Then ask the agent to check your resume. It scores the file locally with `uvx` (no clone or extra API key needed), explains the result and can edit your resume source and re-score it. The agent reads your resume text, so its provider sees it too.
+
+**Without installing the skill**, paste this prompt into Claude Code, Codex or another coding agent:
+
+```text
+Score my resume at <path/to/resume.pdf> for ATS compatibility: follow the SKILL.md in https://github.com/deven367/ats-resume-checker and show me the most important fixes first.
+```
+
 ## What it checks
 
 | Check                | Weight | What it looks for                                   |
@@ -21,6 +45,16 @@ dates, and numbers in links are not achievement metrics. Metric contexts are Eng
 ## Installation
 
 Requires Python 3.10+.
+
+Run it without cloning, using [`uv`](https://docs.astral.sh/uv/):
+
+```bash
+uvx --from git+https://github.com/deven367/ats-resume-checker ats-check path/to/resume.pdf
+```
+
+This project is not on PyPI. The `ats-resume-checker` package there is unrelated, so keep the `--from` part.
+
+From a clone:
 
 ```bash
 # With uv (recommended)
@@ -54,9 +88,42 @@ ats-check resume.pdf --llm auto          # auto-detect provider from env
 ats-check resume.pdf --llm openai        # force OpenAI (default: gpt-5.4)
 ats-check resume.pdf --llm anthropic     # force Anthropic (default: claude-opus-4-6)
 
+# Structured JSON for scripts and AI agents
+ats-check resume.pdf --json
+ats-check resume.pdf --json --include-text   # also include the extracted text and sections
+
 # Run as a Python module
 python -m ats_checker resume.pdf
 ```
+
+### JSON output
+
+`--json` prints one JSON object to stdout and nothing else:
+
+```json
+{
+  "file": "resume.pdf",
+  "overall_score": 78,
+  "max_score": 100,
+  "word_count": 542,
+  "sections_detected": ["Header", "Experience", "Education", "Skills"],
+  "checks": [
+    {
+      "name": "Contact Information",
+      "score": 10,
+      "max_score": 15,
+      "passed": ["Email address found.", "Phone number found."],
+      "warnings": ["No LinkedIn profile link detected."],
+      "suggestions": ["Add your LinkedIn profile URL (linkedin.com/in/yourname)."]
+    }
+  ]
+}
+```
+
+- `--include-text` adds `text` (the full extracted text) and `sections` (a list of `title` and `content`). It requires `--json`.
+- `sections_detected` is `["Resume"]` when no standard heading is recognized.
+- With `--llm`, the LLM replaces the rule-based checks, so the object holds `file`, `provider`, `model` and `suggestions` (Markdown) instead of scores.
+- If the resume cannot be analysed, the exit code is 1, stdout is empty and the last line of stderr is `{"error": "..."}` (`uvx` and the PDF library may log above it). Command-line usage mistakes, such as an unknown option, exit with code 2 and a plain-text message.
 
 DOCX extraction includes tables, section headers/footers, and native Word list markers.
 
