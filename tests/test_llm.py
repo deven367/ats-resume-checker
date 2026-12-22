@@ -1,5 +1,7 @@
 """Tests for the LLM integration (mocked — no real API calls)."""
 
+import json
+from datetime import datetime
 from unittest.mock import patch
 
 import httpx
@@ -65,6 +67,21 @@ class TestBuildFullAnalysisPrompt:
         _, user = _build_full_analysis_prompt(long_text)
         assert "x" * 5000 in user
 
+    def test_system_prompt_has_spaces_between_adjacent_phrases(self):
+        system, _ = _build_full_analysis_prompt("Some resume text")
+        assert "career coach and ATS" in system
+        assert "markdown formatting. After the critique" in system
+
+
+@patch("ats_checker.llm.datetime")
+def test_prompt_builders_refresh_the_date(mock_datetime, dummy_report):
+    for day in (1, 2):
+        mock_datetime.now.return_value = datetime(2026, 6, day)
+        supplement, _ = _build_supplement_prompt(dummy_report, "Resume text")
+        full_analysis, _ = _build_full_analysis_prompt("Resume text")
+        assert supplement.startswith(f"It is 2026-06-0{day} and ")
+        assert full_analysis.startswith(f"It is 2026-06-0{day} and ")
+
 
 class TestGetLLMSuggestions:
     def test_invalid_provider_raises(self, dummy_report):
@@ -94,23 +111,67 @@ class TestGetFullAnalysis:
 class TestDispatch:
     @patch("ats_checker.llm._call_anthropic")
     @patch("ats_checker.llm._call_openai")
-    def test_auto_falls_back(self, mock_openai, mock_anthropic):
+    def test_auto_falls_back(self, mock_openai, mock_anthropic, monkeypatch):
         from ats_checker.llm import _dispatch
 
+        monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+        monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
         mock_openai.side_effect = RuntimeError("no key")
         mock_anthropic.return_value = LLMResult("Anthropic", "claude-sonnet-4-6", "tips")
         result = _dispatch("sys", "usr", provider=None)
         assert result.provider == "Anthropic"
+        mock_openai.assert_called_once()
+        mock_anthropic.assert_called_once()
+
+    @pytest.mark.parametrize("preferred", ["openai", "anthropic"])
+    def test_auto_prefers_the_provider_with_a_key(self, preferred, monkeypatch):
+        fallback = "anthropic" if preferred == "openai" else "openai"
+        monkeypatch.setenv(f"{preferred.upper()}_API_KEY", "synthetic-key")
+        monkeypatch.delenv(f"{fallback.upper()}_API_KEY", raising=False)
+        with (
+            patch(f"ats_checker.llm._call_{preferred}") as mock_preferred,
+            patch(f"ats_checker.llm._call_{fallback}") as mock_fallback,
+        ):
+            expected = LLMResult(preferred, "test-model", "tips")
+            mock_preferred.return_value = expected
+            assert get_full_analysis("Resume text") == expected
+            mock_preferred.assert_called_once()
+            mock_fallback.assert_not_called()
 
     @patch("ats_checker.llm._call_anthropic")
     @patch("ats_checker.llm._call_openai")
     def test_raises_when_both_fail(self, mock_openai, mock_anthropic):
         from ats_checker.llm import _dispatch
 
-        mock_openai.side_effect = RuntimeError("no key")
-        mock_anthropic.side_effect = RuntimeError("no key")
-        with pytest.raises(RuntimeError, match="Neither openai nor anthropic"):
+        mock_openai.side_effect = RuntimeError("request rejected by model")
+        mock_anthropic.side_effect = RuntimeError("API key required")
+        with pytest.raises(RuntimeError, match="Neither openai nor anthropic") as error:
             _dispatch("sys", "usr", provider=None)
+        assert "openai: request rejected by model" in str(error.value)
+        assert "anthropic: API key required" in str(error.value)
+
+
+def test_openai_request_omits_temperature(monkeypatch):
+    import openai
+
+    def respond(request):
+        body = json.loads(request.content)
+        assert "temperature" not in body
+        assert body["max_completion_tokens"] == 16384
+        return httpx.Response(200, json={
+            "id": "chatcmpl-test", "object": "chat.completion", "created": 1,
+            "model": "gpt-5.4", "choices": [{
+                "index": 0, "message": {"role": "assistant", "content": "Feedback"},
+                "finish_reason": "stop",
+            }],
+        })
+
+    sdk = openai.OpenAI(
+        api_key="synthetic-key",
+        http_client=httpx.Client(transport=httpx.MockTransport(respond)),
+    )
+    monkeypatch.setattr(openai, "OpenAI", lambda **kwargs: sdk)
+    assert _call_openai("system", "resume", "gpt-5.4").suggestions == "Feedback"
 
 
 @pytest.mark.parametrize(

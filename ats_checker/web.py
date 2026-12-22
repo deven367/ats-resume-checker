@@ -8,9 +8,9 @@ from tempfile import NamedTemporaryFile
 
 from .checker import ATSReport, analyse_resume
 from .llm import LLMResult, _validate_provider_model, get_full_analysis
-from .parser import extract_text
+from .parser import LEGACY_DOC_ERROR, extract_text
 
-SUPPORTED_UPLOAD_SUFFIXES = {".pdf", ".doc", ".docx"}
+SUPPORTED_UPLOAD_SUFFIXES = {".pdf", ".docx"}
 
 
 @dataclass
@@ -22,8 +22,10 @@ class UploadedResumeAnalysis:
 
 def _validate_upload_name(filename: str) -> str:
     suffix = Path(filename).suffix.lower()
+    if suffix == ".doc":
+        raise ValueError(LEGACY_DOC_ERROR)
     if suffix not in SUPPORTED_UPLOAD_SUFFIXES:
-        raise ValueError("Only PDF and Word (.docx/.doc) files are supported.")
+        raise ValueError("Only PDF and Word (.docx) files are supported.")
     return suffix
 
 
@@ -36,6 +38,8 @@ def _extract_uploaded_text(file_bytes: bytes, filename: str) -> str:
 
     try:
         text = extract_text(temp_path)
+    except Exception:
+        raise ValueError("Could not read the uploaded file. Please upload a valid PDF or DOCX.") from None
     finally:
         temp_path.unlink(missing_ok=True)
 

@@ -93,3 +93,5 @@ python -m ats_checker resume.docx            # module invocation
 - Preserve full sectioned prompts when they fit the formatted-input cap; budget sections only for oversized resumes. Reject token-limit responses and combine all Anthropic text blocks.
 - Web parsing and SDK calls run in the framework thread pool. Concurrent requests and failure paths must leave environment credentials unchanged; CLI callers still use SDK environment defaults.
 - Scoring shares parser heading aliases, matches distinct whole-word verbs, and awards numeric credit only for English achievement contexts, not dates/contact metadata or link contents.
+- Legacy binary `.doc` files are rejected everywhere with conversion guidance; corrupt uploads never leak server temp paths, and `/analyze` enforces a 10 MiB cap while HTMX 400s return fragments.
+- Prompts resolve the current date at call time, OpenAI requests omit custom `temperature`, `--llm auto` prioritizes configured keys and reports all provider errors, and CLI output escapes Rich markup.

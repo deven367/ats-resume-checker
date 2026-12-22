@@ -6,6 +6,7 @@ import pytest
 from docx import Document
 from docx.enum.style import WD_STYLE_TYPE
 
+from ats_checker.checker import _check_sections, _check_skills_keywords
 from ats_checker.parser import extract_text, split_resume_sections
 
 
@@ -20,6 +21,13 @@ def test_unsupported_format(tmp_path: Path):
     bad.write_text("hello")
     with pytest.raises(ValueError, match="Unsupported file type"):
         extract_text(bad)
+
+
+def test_legacy_doc_has_conversion_guidance(tmp_path):
+    legacy = tmp_path / "resume.DOC"
+    legacy.write_bytes(b"legacy Word document")
+    with pytest.raises(ValueError, match=r"Legacy \.doc.*convert to \.docx or PDF"):
+        extract_text(legacy)
 
 
 def test_docx_suffix_case(sample_docx: Path):
@@ -46,6 +54,36 @@ def test_split_resume_sections_detects_common_headings(good_resume_text: str):
 def test_split_resume_sections_falls_back_to_single_block(bare_resume_text: str):
     sections = split_resume_sections(bare_resume_text)
     assert sections == [("Resume", bare_resume_text)]
+
+
+@pytest.mark.parametrize(
+    "heading,section",
+    [
+        ("Work Experience", "Experience"),
+        ("Employment History", "Experience"),
+        ("Relevant Experience", "Experience"),
+        ("Work & Leadership Experience", "Experience"),
+        ("Education and Training", "Education"),
+        ("Academic Background", "Education"),
+        ("Skills & Interests", "Skills"),
+        ("Technical Skills and Tools", "Skills"),
+        ("Skills and Competencies", "Skills"),
+        ("Technical Proficiencies", "Skills"),
+    ],
+)
+def test_heading_aliases_are_parsed_and_scored(heading, section):
+    sections = {
+        "Experience": "Built APIs",
+        "Education": "BS Computer Science",
+        "Skills": "Python, SQL, Docker, Linux, Go, Git",
+    }
+    resume = "\n".join(
+        f"{heading.upper() if name == section else name}:\n{content}"
+        for name, content in sections.items()
+    )
+    assert dict(split_resume_sections(resume)) == sections
+    assert _check_sections(resume).score == 20
+    assert _check_skills_keywords(resume).score == 10
 
 
 def test_docx_preserves_headers_tables_order_and_native_bullets(tmp_path):

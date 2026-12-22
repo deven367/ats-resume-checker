@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass
 from datetime import datetime
+
 from .checker import ATSReport
 from .parser import split_resume_sections
 
@@ -31,7 +33,7 @@ _SENTENCE_END_RE = re.compile(r"[.!?]\s+")
 MAX_RESUME_CHARS = 50_000
 
 SUPPLEMENT_PROMPT = (
-    f"It is {datetime.now().strftime('%Y-%m-%d')} and you are an expert career coach and resume reviewer. "
+    "It is {date} and you are an expert career coach and resume reviewer. "
     "Given an ATS compatibility report for a candidate's resume, "
     "provide 3-5 concise, actionable next steps the candidate should take "
     "to improve their resume. Be specific and practical. "
@@ -39,14 +41,14 @@ SUPPLEMENT_PROMPT = (
 )
 
 FULL_ANALYSIS_PROMPT = (
-    f"It is {datetime.now().strftime('%Y-%m-%d')} and you are an expert career coach"
+    "It is {date} and you are an expert career coach "
     "and ATS (Applicant Tracking System) specialist. "
     "Analyse the following resume for ATS compatibility. Provide:\n"
     "1. An overall ATS compatibility score out of 100.\n"
     "2. A brief critique covering: contact info, section structure, "
     "action verbs, quantifiable results, length, formatting, and skills/keywords.\n"
     "3. 3-5 specific, actionable steps to improve the resume.\n\n"
-    "Be concise and practical. Use markdown formatting."
+    "Be concise and practical. Use markdown formatting. "
     "After the critique, return the resume in a more ATS-optimized version. "
     "Make sure to follow the same format as the original resume. "
     "The resume should be in the same language as the original resume. "
@@ -138,12 +140,14 @@ def _build_user_prompt(report: ATSReport, resume_text: str) -> str:
 
 def _build_supplement_prompt(report: ATSReport, resume_text: str) -> tuple[str, str]:
     """Build a prompt that supplements an existing rule-based report."""
-    return SUPPLEMENT_PROMPT, _build_user_prompt(report, resume_text)
+    system = SUPPLEMENT_PROMPT.format(date=datetime.now().date())
+    return system, _build_user_prompt(report, resume_text)
 
 
 def _build_full_analysis_prompt(resume_text: str) -> tuple[str, str]:
     """Build a prompt for full LLM-only analysis (no regex report)."""
-    return FULL_ANALYSIS_PROMPT, _format_resume_for_prompt(resume_text)
+    system = FULL_ANALYSIS_PROMPT.format(date=datetime.now().date())
+    return system, _format_resume_for_prompt(resume_text)
 
 
 def _validate_provider_model(provider: str | None, model: str | None) -> None:
@@ -177,7 +181,6 @@ def _call_openai(system: str, user: str, model: str, *, api_key: str | None = No
                 {"role": "user", "content": user},
             ],
             max_completion_tokens=16384,
-            temperature=0.7,
         )
 
     if not resp.choices:
@@ -230,20 +233,19 @@ def _dispatch(
     if provider == "anthropic":
         return _call_anthropic(system, user, model or DEFAULT_MODELS["anthropic"], api_key=api_key)
 
-    last_err: Exception | None = None
-    for provider_name, call_fn in (
-        ("openai", _call_openai),
-        ("anthropic", _call_anthropic),
-    ):
+    providers = {"openai": _call_openai, "anthropic": _call_anthropic}
+    ordered_providers = sorted(providers, key=lambda name: not os.getenv(f"{name.upper()}_API_KEY"))
+    errors: list[str] = []
+    for provider_name in ordered_providers:
         try:
-            return call_fn(system, user, DEFAULT_MODELS[provider_name])
+            return providers[provider_name](system, user, DEFAULT_MODELS[provider_name])
         except Exception as exc:
-            last_err = exc
+            errors.append(f"{provider_name}: {exc}")
 
     raise RuntimeError(
         "Neither openai nor anthropic SDK could connect. "
         "Install one (pip install openai / pip install anthropic) "
-        f"and set the corresponding API key env var. Last error: {last_err}"
+        "and set the corresponding API key env var.\n" + "\n".join(errors)
     )
 
 
