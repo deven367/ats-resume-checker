@@ -52,7 +52,7 @@ uvx --from git+https://github.com/deven367/ats-resume-checker ats-check path/to/
 From a local clone:
 
 ```bash
-uv sync                          # base CLI + OpenAI (add --group anthropic / --group web as needed)
+uv sync                          # base CLI + OpenAI (add --group anthropic as needed)
 uv run ats-check resume.docx     # or: uv run python -m ats_checker resume.docx
 uv run ats-check resume.pdf --llm openai     # default: gpt-5.4
 uv run ats-check resume.pdf --llm anthropic  # default: claude-opus-4-6
@@ -100,9 +100,7 @@ Summary, Projects, and Certifications are optional and never penalized when abse
 - `--json --llm <provider>` outputs `{file, provider, model, suggestions}` instead of rule scores.
 - Failures exit `1` with empty stdout and `{"error": "..."}` on the last line of stderr (CLI usage errors exit `2`).
 
-## Web apps
-
-### Static site (GitHub Pages)
+## Web app (GitHub Pages)
 
 [`site/`](site) is a zero-build, 100% client-side web app deployed to [deven367.github.io/ats-resume-checker](https://deven367.github.io/ats-resume-checker/) via [`.github/workflows/pages.yml`](.github/workflows/pages.yml):
 
@@ -118,19 +116,10 @@ python -m http.server -d site 8000
 
 *Note:* The browser DOCX parser reads text inside Word content controls and tracked insertions, which `python-docx` skips, so template-heavy DOCX files may score slightly differently between the web app and CLI.
 
-### Optional FastHTML server
-
-If you prefer a Python-hosted UI (`Railway`, `Render`, `Fly.io`, or local), run [`fasthtml_app.py`](fasthtml_app.py):
-
-```bash
-uv sync --group anthropic --group web
-uv run python fasthtml_app.py
-```
-
 ## Development
 
 ```bash
-uv sync --locked --group test --group anthropic --group web
+uv sync --locked --group test --group anthropic
 uv run pytest tests/ -v                            # full suite + Python↔JS parity (80% branch coverage gate)
 npm test                                           # site JS unit tests (Node 22+, no npm install needed)
 npm run test:browser                               # headless Chromium smoke test (requires network)

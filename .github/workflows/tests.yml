@@ -27,7 +27,7 @@ jobs:
           node-version: 22
 
       - name: Install dependencies
-        run: uv sync --locked --group test --group anthropic --group web
+        run: uv sync --locked --group test --group anthropic
 
       - name: Run tests
         run: uv run pytest tests/ -v
