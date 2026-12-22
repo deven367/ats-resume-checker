@@ -25,6 +25,13 @@ ats_checker/
   parser.py        # PDF/DOCX text extraction
   checker.py       # ATS scoring rules and report generation
   llm.py           # LLM suggestions (openai / anthropic SDKs)
+fasthtml_app.py    # local/server web UI
+site/              # static GitHub Pages app: vanilla HTML/CSS/ES modules, no build step
+  checker.js       # port of parser.py headings + checker.py rules (pure)
+  parser.js        # PDF/DOCX extraction (pure helpers + browser glue)
+  llm.js           # browser BYOK calls, prompts, model filter, reply splitting (pure)
+  markdown.js      # safe Markdown -> node tree -> DOM (pure)
+tests/site/        # node --test files, parity runner, headless Chromium smoke script
 ```
 
 ## How to run
@@ -98,3 +105,6 @@ python -m ats_checker resume.docx            # module invocation
 - Prompts resolve the current date at call time, OpenAI requests omit custom `temperature`, `--llm auto` prioritizes configured keys and reports all provider errors, and CLI output escapes Rich markup.
 - `--json` stdout carries only the payload (no Rich output); errors are one-line `{"error": ...}` JSON, the last line of stderr, with exit 1. Route new CLI errors through `_fail()` and update `SKILL.md` and README when the payload changes.
 - The PyPI package `ats-resume-checker` belongs to an unrelated author. Docs must use `uvx --from git+https://github.com/deven367/ats-resume-checker ats-check`, never `uvx ats-resume-checker`.
+- `site/checker.js` is a port of `parser.py` headings and `checker.py`: change rules, aliases or messages in both. `tests/test_site_parity.py` compares full reports, including fuzzed Unicode, and also runs `node --test`; it skips without Node locally but fails in CI. JS `\s`, `\w`, `\b`, `trim()` differ from Python outside ASCII, so use the module's helpers.
+- Site security: never use `innerHTML`; render through `markdown.js` `toDom`. Keys live in memory per provider, and 401 bodies are never shown because OpenAI echoes the key. New network hosts need a CSP `connect-src` entry, and a library bump needs a new SHA-384 hash in `parser.js`.
+- Site prompts ask for a `## Optimized Resume` delimiter; `splitResponse()` falls back to showing the full reply. After UI changes run `npm run test:browser`, which fakes both provider APIs.

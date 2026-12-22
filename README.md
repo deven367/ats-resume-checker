@@ -1,5 +1,7 @@
 # ATS Resume Checker
 
+**Try it in your browser: [deven367.github.io/ats-resume-checker](https://deven367.github.io/ats-resume-checker/)**. Free, no install, and your resume stays on your device.
+
 A simple CLI tool that scores your resume for ATS (Applicant Tracking System) compatibility, gives actionable feedback, and optionally asks an LLM for personalized next steps.
 
 ## Use it with an AI agent
@@ -131,9 +133,27 @@ LLM prompts preserve complete section content when it fits the input limit.
 Token-limit responses raise an explicit error instead of presenting a partial analysis
 as complete; Anthropic feedback includes every text block.
 
-## Web UI
+## Web app (GitHub Pages)
 
-The repo now includes a minimal FastHTML frontend in `fasthtml_app.py`.
+[`site/`](site) is a static, 100% client-side version of the checker, published at
+<https://deven367.github.io/ats-resume-checker/>. It has no server and no build step.
+
+- **Offline score:** reads a PDF or DOCX in the browser and runs the same seven checks as the CLI. Tests compare both reports field by field.
+- **AI review (optional):** calls OpenAI or Anthropic directly from the browser with your own key, then shows a critique and an optimized resume that you can preview, copy or download as Markdown. The rewrite is re-scored offline.
+- **Privacy:** the API key is held in memory only, and each provider's key goes only to that provider. Your resume text is sent only when you run an AI review. A Content-Security-Policy limits connections to the two providers and jsDelivr, which serves the version-pinned, hash-checked PDF and DOCX readers.
+
+To run it locally, serve the folder (ES modules do not load from `file://`):
+
+```bash
+python -m http.server -d site 8000   # then open http://localhost:8000
+```
+
+DOCX text inside Word content controls and tracked insertions is read by the web app but skipped
+by the CLI's `python-docx` parser, so a few template-based resumes can score differently.
+
+## Local web UI (FastHTML)
+
+`fasthtml_app.py` is a minimal server-rendered frontend that runs the Python package.
 
 ```bash
 .venv/bin/python fasthtml_app.py
@@ -161,14 +181,18 @@ Current default models:
 
 ## Deployment
 
-GitHub Pages is **not** enough for this app as written. The current parser and analysis logic run in Python, and the OpenAI call should happen server-side.
+### Static site on GitHub Pages
 
-Use one of these instead:
+`.github/workflows/pages.yml` tests and publishes `site/` on every push to `main` that changes it,
+and can be started by hand from the Actions tab. One-time setup: in the repository settings, open
+**Pages** and set **Source** to **GitHub Actions**.
 
-- Railway / Render / Fly.io / any Python host that can run a FastHTML app
-- GitHub Pages only if you split the app into a static frontend plus a separate backend API
+### FastHTML app on a Python host
 
-The web app does not serve local files. If static assets are added, mount a dedicated
+`fasthtml_app.py` parses resumes and calls the providers on the server, so it needs a Python host
+such as Railway, Render or Fly.io. It cannot run on GitHub Pages.
+
+The FastHTML app does not serve local files. If static assets are added, mount a dedicated
 asset directory with path-confined static serving; do not expose the working directory.
 
 ## Example output
@@ -204,5 +228,13 @@ uv run pytest tests/ -v
 ```
 
 Tests run in CI on Python 3.10, 3.11, and 3.12 via GitHub Actions.
+The suite includes the static site when [Node.js](https://nodejs.org/) 22+ is installed. To work on `site/`:
+
+```bash
+uv run pytest tests/test_site_parity.py --no-cov   # Python and JavaScript agree
+npm test                                           # JavaScript unit tests only, no install needed
+npm run test:browser                               # full check in headless Chromium (needs network)
+```
+
 Coverage is collected on every full run; CI fails below 80%. For a focused regression
 run, use `--no-cov` so a single test module is not evaluated against the full-suite gate.
